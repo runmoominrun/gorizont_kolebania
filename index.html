@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Горизонтальные колебания пружины</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef6fb;
+    --panel:#ffffff;
+    --ink:#0d2b45;
+    --muted:#4a6b85;
+    --accent:#0077c8;
+    --border:#b9d6ea;
+    --title:#005a9e;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:"Montserrat","Segoe UI",Arial,sans-serif;
+    font-weight:600;
+    background:var(--bg);
+    color:var(--ink);
+    overflow:hidden;
+  }
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;}
+
+  header{
+    flex:0 0 auto;padding:8px 14px 10px;
+    background:linear-gradient(90deg,#dff0fb,#f7fbff);
+    border-bottom:2px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+  }
+  header h1{
+    font-size:18px;margin:0;text-transform:uppercase;
+    letter-spacing:1.4px;text-align:center;color:var(--title);
+    font-weight:800;
+    text-shadow:0 1px 0 #ffffff,0 2px 6px rgba(0,90,158,.18);
+  }
+
+  #main{flex:1 1 auto;display:flex;min-height:0;min-width:0;}
+  #viewport{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#e6f2fa;overflow:hidden;}
+  #viewport canvas{display:block;width:100%;height:100%;}
+
+  #badge{
+    position:absolute;left:0;right:0;top:0;width:100%;
+    background:rgba(255,255,255,.92);
+    border-bottom:2px solid var(--border);
+    padding:7px 14px;font-size:14px;line-height:1.25;
+    pointer-events:none;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;z-index:3;
+  }
+  #badge b{color:var(--accent);}
+
+  #periodBox{
+    position:absolute;right:16px;top:44px;
+    display:none;flex-direction:column;align-items:center;gap:4px;
+    z-index:4;pointer-events:none;
+  }
+  #periodBox.visible{display:flex;}
+  #periodCanvas{
+    width:60px;height:60px;display:block;background:transparent;
+    filter:drop-shadow(0 2px 4px rgba(13,43,69,.22));
+  }
+  #periodText{
+    font-size:13px;font-weight:700;color:#0d2b45;
+    background:rgba(255,255,255,.88);
+    border:2px solid var(--border);border-radius:8px;
+    padding:2px 8px;white-space:nowrap;
+  }
+
+  #panel{
+    flex:0 0 330px;width:330px;background:var(--panel);
+    border-left:2px solid var(--border);padding:12px;
+    overflow-y:auto;display:flex;flex-direction:column;gap:12px;min-height:0;
+  }
+  .card{border:2px solid var(--border);border-radius:12px;padding:11px;background:#fbfdff;}
+  .card h2{font-size:12px;margin:0 0 9px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);}
+  .checks{display:flex;gap:5px;flex-wrap:wrap;}
+  .checks label{
+    display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;
+    padding:5px 6px;border-radius:9px;border:2px solid var(--border);
+    background:#f2f9ff;cursor:pointer;white-space:nowrap;user-select:none;
+  }
+  .checks input{width:13px;height:13px;accent-color:var(--accent);cursor:pointer;}
+  .slider-row{margin-bottom:11px;}
+  .slider-row:last-child{margin-bottom:0;}
+  .slider-row .top{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:4px;}
+  .slider-row .val{color:var(--accent);font-weight:800;}
+  input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;}
+
+  .btn-row{display:flex;gap:6px;}
+  .btn{
+    flex:1;padding:10px 6px;font-size:13px;font-weight:800;
+    border-radius:11px;border:2px solid var(--accent);
+    background:var(--accent);color:#fff;cursor:pointer;
+    font-family:inherit;text-align:center;
+  }
+  .btn.paused{background:#ff8a00;border-color:#ff8a00;}
+  .btn.reset{background:#fff;color:var(--accent);border-color:var(--accent);}
+  .btn.reset:hover{background:#e8f4ff;}
+  .btn.push{background:#00a86b;border-color:#00a86b;}
+  .btn.push:hover{background:#008f5b;}
+
+  #energy{display:flex;gap:12px;align-items:flex-end;height:210px;padding:8px 4px 0;}
+  .col{
+    flex:1;display:flex;flex-direction:column;align-items:center;height:100%;
+    position:relative;
+  }
+  .col::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(-4px);
+    background: rgba(13, 43, 69, 0.92);
+    color: #fff;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .col:hover::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-8px);
+  }
+
+  .bar-wrap{
+    flex:1;width:100%;border:2px solid var(--border);border-radius:9px;
+    background:#f1f8fd;overflow:hidden;display:flex;align-items:flex-end;
+  }
+  .bar{width:100%;height:0%;transition:height .05s linear;}
+  .bar.kin{background:linear-gradient(180deg,#4d8cff,#1565ff);}
+  .bar.pot{background:linear-gradient(180deg,#37d69a,#00a86b);}
+  .bar.tot{background:linear-gradient(180deg,#ff5a7a,#e11d48);}
+  .bar.int{background:linear-gradient(180deg,#ffb04d,#ff8a00);}
+  .col .lbl{
+    font-size:22px;font-weight:800;text-align:center;margin-top:6px;line-height:1;
+    color:var(--ink);
+  }
+  .col .lbl sub{font-size:14px;}
+  .col.hidden{display:none;}
+
+  #signature{
+    position:fixed;
+    left:12px;bottom:8px;
+    font-size:13px;font-weight:600;color:#4a6b85;
+    letter-spacing:.4px;pointer-events:none;z-index:10;user-select:none;
+  }
+
+  @media (max-width:900px){
+    #main{flex-direction:column;}
+    #viewport{flex:1 1 auto;min-height:45vh;}
+    #panel{flex:0 0 auto;width:330px;border-left:none;border-top:2px solid var(--border);max-height:45vh;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Горизонтальные колебания пружины</h1>
+  </header>
+
+  <div id="main">
+    <div id="viewport">
+      <div id="badge">
+        <b>F<sub>упр</sub></b> — сила упругости &nbsp;·&nbsp;
+        <b>x</b> — смещение &nbsp;·&nbsp;
+        <b>v</b> — скорость &nbsp;·&nbsp; Вращение сцены правой кнопкой мыши
+      </div>
+
+      <div id="periodBox">
+        <canvas id="periodCanvas" width="120" height="120"></canvas>
+        <div id="periodText">T = 0,00 с</div>
+      </div>
+    </div>
+
+    <div id="panel">
+      <div class="card">
+        <h2>Векторы и режим</h2>
+        <div class="checks">
+          <label><input type="checkbox" id="chkF" checked> F<sub>упр</sub></label>
+          <label><input type="checkbox" id="chkX" checked> x</label>
+          <label><input type="checkbox" id="chkV"> v</label>
+          <label><input type="checkbox" id="chkFric"> F<sub>тр</sub></label>
+          <label><input type="checkbox" id="chkPeriod"> T</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Параметры</h2>
+        <div class="slider-row">
+          <div class="top"><span>Смещение x</span><span class="val" id="valX">0,00 м</span></div>
+          <input type="range" id="rngX" min="-3" max="3" step="0.05" value="0">
+        </div>
+        <div class="slider-row">
+          <div class="top"><span>Жёсткость k</span><span class="val" id="valK">6 Н/м</span></div>
+          <input type="range" id="rngK" min="1" max="20" step="1" value="6">
+        </div>
+        <div class="slider-row">
+          <div class="top"><span>Масса m</span><span class="val" id="valM">1,0 кг</span></div>
+          <input type="range" id="rngM" min="0.5" max="5" step="0.5" value="1">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="btn-row">
+          <button class="btn" id="btnPause">Пауза</button>
+          <button class="btn push" id="btnPush">Толкнуть</button>
+          <button class="btn reset" id="btnReset">Сброс</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Преобразование энергии</h2>
+        <div id="energy">
+          <div class="col" id="colKin" data-tooltip="Eк = 0,00 Дж">
+            <div class="bar-wrap"><div class="bar kin" id="barKin"></div></div>
+            <div class="lbl">E<sub>к</sub></div>
+          </div>
+          <div class="col" id="colPot" data-tooltip="Eп = 0,00 Дж">
+            <div class="bar-wrap"><div class="bar pot" id="barPot"></div></div>
+            <div class="lbl">E<sub>п</sub></div>
+          </div>
+          <div class="col" id="colTot" data-tooltip="E = 0,00 Дж">
+            <div class="bar-wrap"><div class="bar tot" id="barTot"></div></div>
+            <div class="lbl">E</div>
+          </div>
+          <div class="col hidden" id="colInt" data-tooltip="Q = 0,00 Дж">
+            <div class="bar-wrap"><div class="bar int" id="barInt"></div></div>
+            <div class="lbl">Q</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="signature">АлексеЕВа</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+/* ================= ФИЗИКА ================= */
+const state = {
+  k: 6.0, m: 1.0,
+  x: 0, v: 0, t: 0,
+  A: 0,
+  running: true,
+  friction: false,
+  mu: 0.10,
+  stopEps: 0.003,
+  showF: true, showX: true, showV: false,
+  showPeriod: false,
+  E0: 0,
+  Q: 0,
+  periodPhase: 0
+};
+
+/* ================= СЦЕНА ================= */
+const viewport = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe6f2fa);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 300);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewport.appendChild(renderer.domElement);
+
+const orbit = {
+  theta: Math.PI/2 - 0.16,
+  phi: 1.42,
+  radius: 12.0,
+  target: new THREE.Vector3(-0.8, 1.0, 0),
+  dragging: false, lastX: 0, lastY: 0, button: -1
+};
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xbfd8ea, 1.0));
+const dir = new THREE.DirectionalLight(0xffffff, 1.6);
+dir.position.set(6, 12, 8);
+dir.castShadow = true;
+dir.shadow.mapSize.set(1024,1024);
+dir.shadow.camera.left = -12; dir.shadow.camera.right = 12;
+dir.shadow.camera.top = 12;   dir.shadow.camera.bottom = -12;
+scene.add(dir);
+const fill = new THREE.DirectionalLight(0xdff0ff, 0.55);
+fill.position.set(-8, 5, -5);
+scene.add(fill);
+
+/* ================= РАЗМЕРЫ СЦЕНЫ ================= */
+const CUBE = 0.62;
+const tableY = 0;
+const TABLE_W = 20;
+const TABLE_D = 5;
+
+const WALL_X = -5.2;
+const WALL_THICK = 0.36;
+const WALL_ANCHOR_X = WALL_X + WALL_THICK/2;
+
+const restCenter = new THREE.Vector3(0, CUBE/2, 0);
+
+/* ================= СТОЛ И ОПОРА ================= */
+const tableColor = 0xcfe6f5;
+const surfaceMat = new THREE.MeshStandardMaterial({
+  color: tableColor, roughness: 0.9, metalness: 0.0
+});
+
+const table = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W, 0.18, TABLE_D), surfaceMat);
+table.position.set(0, tableY - 0.09, 0);
+table.receiveShadow = true;
+scene.add(table);
+
+const grid = new THREE.GridHelper(TABLE_W, 40, 0x8fc0dd, 0xb9d6ea);
+grid.position.set(0, tableY + 0.002, 0);
+scene.add(grid);
+
+const wall = new THREE.Mesh(new THREE.BoxGeometry(WALL_THICK, 2.8, 1.7), surfaceMat);
+wall.position.set(WALL_X, 1.4, 0);
+wall.castShadow = true; wall.receiveShadow = true;
+scene.add(wall);
+
+const wallBase = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 2.0), surfaceMat);
+wallBase.position.set(WALL_X - 0.25, 0.06, 0);
+wallBase.castShadow = true;
+scene.add(wallBase);
+
+/* ================= ЛИНЕЙКА НА СТОЛЕ ================= */
+const rulerGroup = new THREE.Group();
+scene.add(rulerGroup);
+
+function makeRulerLabel(text, x, y, z){
+  const W = 160, H = 72;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+  ctx.font = 'bold 40px "Montserrat", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#0d2b45';
+  ctx.fillText(text, W/2, H/2);
+  
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(0.75, 0.34, 1);
+  sp.position.set(x, y, z);
+  return sp;
+}
+
+function buildRuler(){
+  while(rulerGroup.children.length){
+    const ch = rulerGroup.children.pop();
+    if(ch.geometry) ch.geometry.dispose();
+  }
+  const matLine = new THREE.LineBasicMaterial({color: 0x4a6b85});
+  const zPos = 1.4;
+  const yPos = tableY + 0.015;
+
+  const baseLineGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-3.0, yPos, zPos),
+    new THREE.Vector3(3.0, yPos, zPos)
+  ]);
+  rulerGroup.add(new THREE.Line(baseLineGeo, new THREE.LineBasicMaterial({color: 0x0d2b45})));
+
+  for(let x = -3.0; x <= 3.0 + 0.001; x += 0.1){
+    const rx = Math.round(x * 10) / 10;
+    const isMajor = Math.abs(rx % 0.5) < 0.01;
+    const height = isMajor ? 0.14 : 0.07;
+    
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(rx, yPos, zPos),
+      new THREE.Vector3(rx, yPos + height, zPos)
+    ]);
+    rulerGroup.add(new THREE.Line(lineGeo, matLine));
+
+    if(isMajor){
+      const label = makeRulerLabel(rx.toFixed(1).replace('.', ','), rx, yPos + 0.22, zPos);
+      rulerGroup.add(label);
+    }
+  }
+}
+
+/* ================= КУБИК ================= */
+const COLD_RED = 0xff2d55;
+const cube = new THREE.Mesh(
+  new THREE.BoxGeometry(CUBE, CUBE, CUBE),
+  new THREE.MeshStandardMaterial({
+    color: COLD_RED, roughness: 0.3, metalness: 0.2,
+    emissive: 0x4a0010, emissiveIntensity: 0.35
+  })
+);
+cube.castShadow = true; cube.receiveShadow = true;
+cube.position.copy(restCenter);
+scene.add(cube);
+
+const cubeEdges = new THREE.LineSegments(
+  new THREE.EdgesGeometry(cube.geometry),
+  new THREE.LineBasicMaterial({color:0x8a0018})
+);
+cube.add(cubeEdges);
+
+/* ================= ПРУЖИНА ================= */
+const springGroup = new THREE.Group();
+scene.add(springGroup);
+
+const springMat = new THREE.MeshStandardMaterial({
+  color: 0xc9d4e0, roughness: 0.28, metalness: 0.85
+});
+
+const SPRING_R = 0.26;
+const SPRING_A = 0.22;
+const SPRING_TUBE = 0.05;
+const SPRING_TURNS = 14;
+
+function buildSpring(xa, xb){
+  while (springGroup.children.length){
+    const ch = springGroup.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+  const length = Math.max(0.25, xb - xa);
+
+  const path = new THREE.Curve();
+  path.getPoint = function(t, target = new THREE.Vector3()){
+    const ang = t * SPRING_TURNS * Math.PI * 2;
+    const px = xa + t * length;
+    const py = CUBE/2 + SPRING_A * Math.sin(ang);
+    const pz = SPRING_R * Math.cos(ang);
+    return target.set(px, py, pz);
+  };
+  const tubular = SPRING_TURNS * 28;
+  const mesh = new THREE.Mesh(
+    new THREE.TubeGeometry(path, tubular, SPRING_TUBE, 10, false),
+    springMat
+  );
+  mesh.castShadow = true;
+  springGroup.add(mesh);
+
+  const capGeo = new THREE.SphereGeometry(0.07, 14, 10);
+  const capA = new THREE.Mesh(capGeo, springMat);
+  capA.position.set(xa, CUBE/2, 0);
+  const capB = new THREE.Mesh(capGeo, springMat);
+  capB.position.set(xb, CUBE/2, 0);
+  springGroup.add(capA, capB);
+}
+
+/* ================= ТОЧКА O И ПУНКТИР ================= */
+const oPoint = new THREE.Mesh(
+  new THREE.SphereGeometry(0.085, 20, 16),
+  new THREE.MeshStandardMaterial({
+    color: COLD_RED, roughness: 0.3,
+    emissive: 0x4a0010, emissiveIntensity: 0.5
+  })
+);
+oPoint.position.set(restCenter.x, tableY + 0.02, 0);
+scene.add(oPoint);
+
+function makeDashedLine(color, height, dashSize, gapSize){
+  const g = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, height, 0)
+  ]);
+  const m = new THREE.LineDashedMaterial({
+    color: color, dashSize: dashSize, gapSize: gapSize
+  });
+  const line = new THREE.Line(g, m);
+  line.computeLineDistances();
+  return line;
+}
+const oDashed = makeDashedLine(COLD_RED, 1.85, 0.14, 0.09);
+oDashed.position.set(restCenter.x, tableY + 0.02, 0);
+scene.add(oDashed);
+
+const FLOOR_X_Z = 1.25;
+const oDashedFloor = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0)
+  ]),
+  new THREE.LineDashedMaterial({color: COLD_RED, dashSize:0.14, gapSize:0.09})
+);
+oDashedFloor.computeLineDistances();
+oDashedFloor.position.set(restCenter.x, tableY + 0.015, FLOOR_X_Z);
+oDashedFloor.scale.set(0.001, 1, 1);
+scene.add(oDashedFloor);
+
+/* ================= ВЕКТОРНЫЕ ОБОЗНАЧЕНИЯ ================= */
+function makeVectorLabel(mainLetter, subText, color, scale=1.0){
+  const W = 360, H = 240;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  const cx = subText ? 150 : 180;
+  const baseY = 160;
+  const fontSize = 132;
+
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 4;
+  ctx.font = `bold ${fontSize}px "Montserrat","Segoe UI",Arial,sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.strokeText(mainLetter, cx, baseY);
+
+  ctx.fillStyle = color;
+  ctx.fillText(mainLetter, cx, baseY);
+
+  const m = ctx.measureText(mainLetter);
+  const lw = m.width;
+  const asc = fontSize * 0.78;
+  const topY = baseY - asc;
+
+  const ax1 = cx - lw/2 - 4;
+  const ax2 = cx + lw/2 + 14;
+  const ay  = topY - 18;
+
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 18;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(ax1, ay);
+  ctx.lineTo(ax2, ay);
+  ctx.stroke();
+
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.moveTo(ax2 + 12, ay);
+  ctx.lineTo(ax2 - 26, ay - 23);
+  ctx.lineTo(ax2 - 26, ay + 23);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(ax1, ay);
+  ctx.lineTo(ax2, ay);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(ax2 + 8, ay);
+  ctx.lineTo(ax2 - 22, ay - 19);
+  ctx.lineTo(ax2 - 22, ay + 19);
+  ctx.closePath();
+  ctx.fill();
+
+  if (subText){
+    ctx.font = 'bold 64px "Montserrat","Segoe UI",Arial,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3;
+    ctx.strokeText(subText, cx + lw/2 + 8, baseY + 20);
+    ctx.fillStyle = color;
+    ctx.fillText(subText, cx + lw/2 + 8, baseY + 20);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  sp.scale.set(1.0*scale, (H/W)*scale, 1);
+  return sp;
+}
+
+/* ================= ВЕКТОРЫ-СТРЕЛКИ ================= */
+const arrowGroup = new THREE.Group();
+scene.add(arrowGroup);
+
+const COL_F = 0xc026d3;
+const COL_X = 0x006b3c;
+const COL_V = 0x1565ff;
+
+function makeArrow(color){
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 1, 12),
+    new THREE.MeshStandardMaterial({color, roughness:0.4, metalness:0.2})
+  );
+  shaft.position.y = 0.5;
+  const head = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.26, 16),
+    new THREE.MeshStandardMaterial({color, roughness:0.4, metalness:0.2})
+  );
+  head.position.y = 1.13;
+  g.add(shaft, head);
+  g.userData.shaft = shaft;
+  g.userData.head = head;
+  g.visible = false;
+  return g;
+}
+
+// ИСПРАВЛЕНО: теперь общая длина стрелки (стержень + наконечник) ровно L
+function setArrow(arrow, origin, dirVec, length){
+  if (length < 0.04 || !isFinite(length)){ arrow.visible = false; return; }
+  arrow.visible = true;
+  const L = Math.max(0.05, length);
+  arrow.position.copy(origin);
+  const q = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0,1,0), dirVec.clone().normalize()
+  );
+  arrow.quaternion.copy(q);
+  
+  const headLen = 0.13; // длина наконечника
+  const shaftLen = Math.max(0.05, L - headLen); // длина стержня
+  
+  arrow.userData.shaft.scale.y = shaftLen;
+  arrow.userData.shaft.position.y = shaftLen * 0.5;
+  arrow.userData.head.position.y = L; // наконечник точно на конце
+}
+
+const arrowF = makeArrow(COL_F);
+const arrowX = makeArrow(COL_X);
+const arrowV = makeArrow(COL_V);
+arrowGroup.add(arrowF, arrowX, arrowV);
+
+const labelF = makeVectorLabel('F', 'упр', '#c026d3', 0.62);
+const labelX = makeVectorLabel('x', null,  '#006b3c', 0.56);
+const labelV = makeVectorLabel('v', null,  '#1565ff', 0.50);
+arrowGroup.add(labelF, labelX, labelV);
+
+// ИСПРАВЛЕНО: SCALE_X = 1.0, чтобы вектор x точно соответствовал линейке
+const SCALE_X = 1.0, SCALE_F = 0.22, SCALE_V = 0.40;
+
+const TIER_F = 1.35;
+const TIER_V = 2.35;
+
+const smooth = { F: 0, X: 0, V: 0 };
+
+/* ================= КАМЕРА ================= */
+function onResize(){
+  const w = viewport.clientWidth || 1;
+  const h = viewport.clientHeight || 1;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+
+function fitCamera(){
+  const w = viewport.clientWidth || 1;
+  const h = viewport.clientHeight || 1;
+  const aspect = w / h;
+
+  const leftX  = WALL_X - 1.0;
+  const rightX = 3.0 + CUBE/2 + 0.8;
+  const spanX  = rightX - leftX;
+  const spanY  = 4.4;
+
+  const fov = camera.fov * Math.PI / 180;
+  const vFov = fov;
+  const hFov = 2 * Math.atan(Math.tan(vFov/2) * aspect);
+
+  const distV = (spanY/2) / Math.tan(vFov/2);
+  const distH = (spanX/2) / Math.tan(hFov/2);
+
+  orbit.radius = Math.max(distV, distH) * 1.10;
+  orbit.radius = Math.max(7.0, Math.min(32, orbit.radius));
+  orbit.target.set((leftX + rightX)/2, 1.55, 0);
+}
+
+const canvas = renderer.domElement;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button === 0 && tryGrabCube(e)) return;
+  orbit.dragging = true;
+  orbit.button = e.button;
+  orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (dragCube.active){ handleCubeDrag(e); return; }
+  if (!orbit.dragging) return;
+  const dx = e.clientX - orbit.lastX;
+  const dy = e.clientY - orbit.lastY;
+  orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+  orbit.theta -= dx * 0.006;
+  orbit.phi   -= dy * 0.006;
+  orbit.phi = Math.max(0.25, Math.min(1.55, orbit.phi));
+});
+canvas.addEventListener('pointerup', () => {
+  if (dragCube.active) endCubeDrag();
+  orbit.dragging = false; orbit.button = -1;
+});
+canvas.addEventListener('pointercancel', () => {
+  if (dragCube.active) endCubeDrag();
+  orbit.dragging = false;
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  orbit.radius *= (1 + Math.sign(e.deltaY) * 0.08);
+  orbit.radius = Math.max(4.0, Math.min(34, orbit.radius));
+}, {passive:false});
+
+function updateCamera(){
+  const {theta, phi, radius, target} = orbit;
+  const sx = Math.sin(phi) * Math.cos(theta);
+  const sy = Math.cos(phi);
+  const sz = Math.sin(phi) * Math.sin(theta);
+  camera.position.set(target.x + radius*sx, target.y + radius*sy, target.z + radius*sz);
+  camera.lookAt(target);
+}
+
+/* ================= ПЕРЕТАСКИВАНИЕ КУБИКА ================= */
+const dragCube = { active:false, offsetX:0, plane: new THREE.Plane() };
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+
+function setPointerNDC(e){
+  const rect = canvas.getBoundingClientRect();
+  pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+}
+function tryGrabCube(e){
+  setPointerNDC(e);
+  const hits = raycaster.intersectObject(cube, true);
+  if (hits.length){
+    dragCube.active = true;
+    state.running = false;
+    updatePauseButton();
+    dragCube.plane.setFromNormalAndCoplanarPoint(
+      new THREE.Vector3(0,1,0), new THREE.Vector3(0, cube.position.y, 0)
+    );
+    const p = raycastPlane(e);
+    dragCube.offsetX = cube.position.x - p.x;
+    return true;
+  }
+  return false;
+}
+function raycastPlane(e){
+  setPointerNDC(e);
+  const hit = new THREE.Vector3();
+  raycaster.ray.intersectPlane(dragCube.plane, hit);
+  return hit;
+}
+function handleCubeDrag(e){
+  const p = raycastPlane(e);
+  if (!isFinite(p.x)) return;
+  let nx = p.x + dragCube.offsetX;
+  nx = Math.max(-3, Math.min(3, nx));
+  nx = Math.round(nx / 0.05) * 0.05;
+  setEquilibriumOffset(nx);
+}
+function endCubeDrag(){
+  dragCube.active = false;
+  state.v = 0; state.Q = 0;
+  state.A = Math.abs(state.x);
+  const {Ek, Ep} = computeEnergies();
+  state.E0 = Math.max(1e-6, Ek + Ep);
+  state.periodPhase = 0;
+  state.running = true;
+  updatePauseButton();
+}
+
+/* ================= АМПЛИТУДА, ПЕРИОД, ШКАЛА ================= */
+function calcPeriod(){
+  return 2 * Math.PI * Math.sqrt(state.m / state.k);
+}
+
+function updateAmplitude(){
+  if (!state.friction){
+    const {Ek, Ep} = computeEnergies();
+    const E = Ek + Ep;
+    if (E > 1e-9){
+      state.A = Math.sqrt(2 * E / state.k);
+    } else {
+      state.A = Math.abs(state.x);
+    }
+  } else {
+    const omega = Math.sqrt(state.k / state.m);
+    state.A = Math.sqrt(state.x*state.x + (state.v/omega)*(state.v/omega));
+  }
+}
+
+/* ================= СИНХРОНИЗАЦИЯ ================= */
+function setEquilibriumOffset(xNew){
+  state.x = xNew; state.v = 0; state.t = 0; state.Q = 0;
+  state.A = Math.abs(xNew);
+  const {Ek, Ep} = computeEnergies();
+  state.E0 = Math.max(1e-6, Ek + Ep);
+  state.periodPhase = 0;
+  syncPhysicsToScene();
+  syncSliders();
+  updateEnergy();
+  updatePeriodText();
+}
+function cubeCenterX(){ return restCenter.x + state.x; }
+
+function smoothTo(current, target, dt, tau=0.12){
+  const a = 1 - Math.exp(-dt / tau);
+  return current + (target - current) * a;
+}
+
+let lastDtForSmooth = 0.016;
+
+function syncPhysicsToScene(){
+  const cx = cubeCenterX();
+  cube.position.x = cx;
+
+  buildSpring(WALL_ANCHOR_X, cx - CUBE/2);
+
+  const targetF = -state.k * state.x;
+  const targetX = state.x;
+  const targetV = state.v;
+
+  smooth.F = smoothTo(smooth.F, targetF, lastDtForSmooth, 0.10);
+  smooth.X = smoothTo(smooth.X, targetX, lastDtForSmooth, 0.10);
+  smooth.V = smoothTo(smooth.V, targetV, lastDtForSmooth, 0.10);
+
+  const baseY = cube.position.y;
+
+  const oF = new THREE.Vector3(cx, baseY + TIER_F, 0);
+  const lenF = Math.abs(smooth.F) * SCALE_F;
+  setArrow(arrowF, oF, new THREE.Vector3(Math.sign(smooth.F) || 1, 0, 0), lenF);
+  arrowF.visible = state.showF && lenF > 0.05 && Math.abs(smooth.F) > 0.02;
+
+  const oV = new THREE.Vector3(cx, baseY + TIER_V, 0);
+  const lenV = Math.abs(smooth.V) * SCALE_V;
+  setArrow(arrowV, oV, new THREE.Vector3(Math.sign(smooth.V) || 1, 0, 0), lenV);
+  arrowV.visible = state.showV && lenV > 0.05 && Math.abs(smooth.V) > 0.02;
+
+  const floorY = tableY + 0.03;
+  const oX = new THREE.Vector3(restCenter.x, floorY, FLOOR_X_Z);
+  const lenX = Math.abs(smooth.X) * SCALE_X;
+  setArrow(arrowX, oX, new THREE.Vector3(Math.sign(smooth.X) || 1, 0, 0), lenX);
+  arrowX.visible = state.showX && lenX > 0.05 && Math.abs(smooth.X) > 0.03;
+
+  const dashLen = Math.max(0.001, Math.abs(smooth.X) * SCALE_X);
+  oDashedFloor.visible = state.showX && Math.abs(smooth.X) > 0.03;
+  oDashedFloor.scale.x = dashLen;
+
+  function placeLabel(sprite, origin, sign, visible, upY=0.30){
+    sprite.visible = visible;
+    if (!visible) return;
+    const off = 0.30 * (sign || 1);
+    sprite.position.set(origin.x + off, origin.y + upY, origin.z + 0.02);
+  }
+  placeLabel(labelF, oF, Math.sign(smooth.F) || 1, arrowF.visible, 0.34);
+  placeLabel(labelV, oV, Math.sign(smooth.V) || 1, arrowV.visible, 0.34);
+
+  labelX.visible = arrowX.visible;
+  if (arrowX.visible){
+    const sign = Math.sign(smooth.X) || 1;
+    labelX.position.set(
+      oX.x + 0.30 * sign,
+      floorY - 0.02,
+      FLOOR_X_Z + 0.55
+    );
+  }
+}
+
+/* ================= ФИЗИКА ШАГ (Velocity Verlet) ================= */
+let lastTime = performance.now();
+
+function stepPhysics(dt){
+  if (!state.running) return;
+  dt = Math.min(dt, 0.033);
+  const sub = 16, h = dt / sub;
+  
+  for (let i = 0; i < sub; i++){
+    if (state.friction){
+      const c = 2 * state.mu * state.m;
+      const a_old = (-state.k * state.x - c * state.v) / state.m;
+      state.x += state.v * h + 0.5 * a_old * h * h;
+      const v_mid = state.v + 0.5 * a_old * h;
+      const a_new = (-state.k * state.x - c * v_mid) / state.m;
+      state.v += 0.5 * (a_old + a_new) * h;
+    } else {
+      const a_old = -state.k * state.x / state.m;
+      state.x += state.v * h + 0.5 * a_old * h * h;
+      const a_new = -state.k * state.x / state.m;
+      state.v += 0.5 * (a_old + a_new) * h;
+    }
+  }
+  state.t += dt;
+
+  const T = calcPeriod();
+  state.periodPhase = ((state.t % T) + T) % T / T;
+
+  if (state.friction){
+    const omega = Math.sqrt(state.k / state.m);
+    const ampNow = Math.sqrt(state.x*state.x + (state.v/omega)*(state.v/omega));
+    if (ampNow < state.stopEps){
+      state.x = 0;
+      state.v = 0;
+    }
+  } else if (Math.abs(state.x) > 3.0001){
+    state.x = Math.sign(state.x)*3;
+    state.v = 0;
+  }
+}
+
+/* ================= ЭНЕРГИЯ ================= */
+function computeEnergies(){
+  return { Ek: 0.5*state.m*state.v*state.v, Ep: 0.5*state.k*state.x*state.x };
+}
+
+function updateEnergy(){
+  const {Ek, Ep} = computeEnergies();
+  const Emech = Ek + Ep;
+
+  if (!state.friction){
+    state.E0 = Math.max(1e-6, Emech);
+    state.A = Math.sqrt(2 * state.E0 / state.k);
+    state.Q = 0;
+
+    setBar('barKin', Ek, state.E0, 'colKin', 'Eк');
+    setBar('barPot', Ep, state.E0, 'colPot', 'Eп');
+    setBar('barTot', state.E0, state.E0, 'colTot', 'E');
+  } else {
+    state.Q = Math.max(0, state.E0 - Emech);
+    setBar('barKin', Ek, state.E0, 'colKin', 'Eк');
+    setBar('barPot', Ep, state.E0, 'colPot', 'Eп');
+    setBar('barInt', state.Q, state.E0, 'colInt', 'Q');
+  }
+}
+
+function setBar(barId, value, max, colId, label){
+  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  document.getElementById(barId).style.height = pct.toFixed(1) + '%';
+  const colEl = document.getElementById(colId);
+  if(colEl){
+    colEl.setAttribute('data-tooltip', `${label} = ${value.toFixed(2).replace('.', ',')} Дж`);
+  }
+}
+
+function updateEnergyVisibility(){
+  if (!state.friction){
+    document.getElementById('colInt').classList.add('hidden');
+    document.getElementById('colTot').classList.remove('hidden');
+  } else {
+    document.getElementById('colTot').classList.add('hidden');
+    document.getElementById('colInt').classList.remove('hidden');
+  }
+}
+
+/* ================= СЧЁТЧИК ПЕРИОДА ================= */
+const periodBox = document.getElementById('periodBox');
+const periodCanvas = document.getElementById('periodCanvas');
+const pctx = periodCanvas.getContext('2d');
+const periodText = document.getElementById('periodText');
+
+function updatePeriodText(){
+  const T = calcPeriod();
+  periodText.textContent = 'T = ' + T.toFixed(2).replace('.', ',') + ' с';
+}
+
+function drawPeriodGauge(phase){
+  const W = periodCanvas.width;
+  const H = periodCanvas.height;
+  const cx = W/2, cy = H/2;
+  const R = W/2 - 8;
+
+  pctx.clearRect(0, 0, W, H);
+
+  const p = Math.max(0, Math.min(1, phase));
+
+  if (p > 0){
+    const start = -Math.PI/2;
+    const end = start + Math.PI*2*p;
+    const grad = pctx.createRadialGradient(cx, cy, 2, cx, cy, R);
+    grad.addColorStop(0, '#6a8ba6');
+    grad.addColorStop(0.6, '#46657f');
+    grad.addColorStop(1, '#2c4459');
+
+    pctx.beginPath();
+    pctx.moveTo(cx, cy);
+    pctx.arc(cx, cy, R-2, start, end);
+    pctx.closePath();
+    pctx.fillStyle = grad;
+    pctx.fill();
+  }
+
+  const ringGrad = pctx.createLinearGradient(cx-R, cy-R, cx+R, cy+R);
+  ringGrad.addColorStop(0, '#3a566f');
+  ringGrad.addColorStop(1, '#1f3446');
+  pctx.beginPath();
+  pctx.arc(cx, cy, R, 0, Math.PI*2);
+  pctx.lineWidth = 7;
+  pctx.strokeStyle = ringGrad;
+  pctx.stroke();
+
+  if (p > 0 && p < 1){
+    const ang = -Math.PI/2 + Math.PI*2*p;
+    const edgeR = R - 2;
+    const ex = cx + Math.cos(ang) * edgeR;
+    const ey = cy + Math.sin(ang) * edgeR;
+
+    pctx.save();
+    pctx.globalAlpha = 0.95;
+    const glow = pctx.createRadialGradient(ex, ey, 0, ex, ey, 14);
+    glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    pctx.fillStyle = glow;
+    pctx.beginPath();
+    pctx.arc(ex, ey, 14, 0, Math.PI*2);
+    pctx.fill();
+    pctx.restore();
+
+    const r1 = 9, r2 = 3;
+    pctx.save();
+    pctx.globalAlpha = 0.9;
+    pctx.fillStyle = '#ffffff';
+    pctx.beginPath();
+    for (let i = 0; i < 8; i++){
+      const a = i * Math.PI/4;
+      const rad = (i % 2 === 0) ? r1 : r2;
+      const x = ex + Math.cos(a)*rad;
+      const y = ey + Math.sin(a)*rad;
+      if (i === 0) pctx.moveTo(x, y); else pctx.lineTo(x, y);
+    }
+    pctx.closePath();
+    pctx.fill();
+    pctx.restore();
+  } else if (p === 0 || p === 1){
+    const ex = cx;
+    const ey = cy - (R - 2);
+    const glow = pctx.createRadialGradient(ex, ey, 0, ex, ey, 12);
+    glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    pctx.fillStyle = glow;
+    pctx.beginPath();
+    pctx.arc(ex, ey, 12, 0, Math.PI*2);
+    pctx.fill();
+  }
+}
+
+/* ================= UI ================= */
+const chkF = document.getElementById('chkF');
+const chkX = document.getElementById('chkX');
+const chkV = document.getElementById('chkV');
+const chkFric = document.getElementById('chkFric');
+const chkPeriod = document.getElementById('chkPeriod');
+const rngX = document.getElementById('rngX');
+const rngK = document.getElementById('rngK');
+const rngM = document.getElementById('rngM');
+const valX = document.getElementById('valX');
+const valK = document.getElementById('valK');
+const valM = document.getElementById('valM');
+const btnPause = document.getElementById('btnPause');
+const btnPush = document.getElementById('btnPush');
+const btnReset = document.getElementById('btnReset');
+
+const fmt = (v, d=2) => v.toFixed(d).replace('.', ',');
+
+function syncSliders(){
+  rngX.value = Math.max(-3, Math.min(3, Math.round(state.x/0.05)*0.05)).toFixed(2);
+  valX.textContent = fmt(parseFloat(rngX.value)) + ' м';
+  rngK.value = state.k.toFixed(0);
+  valK.textContent = state.k.toFixed(0) + ' Н/м';
+  rngM.value = state.m.toFixed(1);
+  valM.textContent = fmt(state.m, 1) + ' кг';
+  updatePeriodText();
+}
+function updatePauseButton(){
+  if (state.running){ btnPause.textContent = 'Пауза'; btnPause.classList.remove('paused'); }
+  else { btnPause.textContent = 'Старт'; btnPause.classList.add('paused'); }
+}
+
+chkF.addEventListener('change', () => state.showF = chkF.checked);
+chkX.addEventListener('change', () => state.showX = chkX.checked);
+chkV.addEventListener('change', () => state.showV = chkV.checked);
+
+chkFric.addEventListener('change', () => {
+  state.friction = chkFric.checked;
+  updateEnergyVisibility();
+  updateAmplitude();
+  const {Ek, Ep} = computeEnergies();
+  state.E0 = Math.max(1e-6, Ek + Ep);
+  if (!state.friction) {
+    state.Q = 0;
+  } else {
+    state.Q = Math.max(0, state.E0 - (Ek + Ep));
+  }
+  updateEnergy();
+});
+
+chkPeriod.addEventListener('change', () => {
+  state.showPeriod = chkPeriod.checked;
+  periodBox.classList.toggle('visible', state.showPeriod);
+  if (state.showPeriod){
+    updatePeriodText();
+    drawPeriodGauge(state.periodPhase);
+  }
+});
+
+rngX.addEventListener('input', () => {
+  const xv = parseFloat(rngX.value);
+  valX.textContent = fmt(xv) + ' м';
+  state.running = false;
+  updatePauseButton();
+  setEquilibriumOffset(xv);
+});
+rngK.addEventListener('input', () => {
+  state.k = parseFloat(rngK.value);
+  valK.textContent = state.k.toFixed(0) + ' Н/м';
+  updateEnergy();
+  updatePeriodText();
+});
+rngM.addEventListener('input', () => {
+  state.m = parseFloat(rngM.value);
+  valM.textContent = fmt(state.m, 1) + ' кг';
+  updateEnergy();
+  updatePeriodText();
+});
+
+btnPause.addEventListener('click', () => {
+  state.running = !state.running;
+  if (state.running){
+    const {Ek, Ep} = computeEnergies();
+    if (state.E0 < 1e-9) state.E0 = Math.max(1e-6, Ek + Ep);
+  }
+  updatePauseButton();
+});
+
+btnPush.addEventListener('click', () => {
+  const targetAmplitude = 2.0;
+  state.x = 0;
+  state.v = targetAmplitude * Math.sqrt(state.k / state.m);
+  state.t = 0;
+  state.Q = 0;
+  
+  const {Ek, Ep} = computeEnergies();
+  state.E0 = Math.max(1e-6, Ek + Ep);
+  state.A = targetAmplitude;
+  
+  state.running = true;
+  syncPhysicsToScene();
+  syncSliders();
+  updateEnergy();
+  updatePauseButton();
+});
+
+btnReset.addEventListener('click', () => {
+  state.x = 0;
+  state.v = 0;
+  state.t = 0;
+  state.A = 0;
+  state.Q = 0;
+  state.E0 = 0;
+  state.periodPhase = 0;
+  smooth.F = 0; smooth.X = 0; smooth.V = 0;
+  state.running = true;
+  syncPhysicsToScene();
+  syncSliders();
+  updateEnergy();
+  updatePauseButton();
+  updatePeriodText();
+  if (state.showPeriod) drawPeriodGauge(0);
+});
+
+/* ================= INIT / LOOP ================= */
+function init(){
+  state.x = 0; state.v = 0;
+  state.A = 0;
+  state.E0 = 0; state.Q = 0;
+  state.periodPhase = 0;
+
+  chkF.checked = state.showF;
+  chkX.checked = state.showX;
+  chkV.checked = state.showV;
+  chkFric.checked = state.friction;
+  chkPeriod.checked = state.showPeriod;
+  
+  periodBox.classList.toggle('visible', state.showPeriod);
+  updateEnergyVisibility();
+
+  onResize();
+  fitCamera();
+  buildRuler();
+
+  syncPhysicsToScene();
+  syncSliders();
+  updateEnergy();
+  updatePeriodText();
+  updatePauseButton();
+
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
+  lastDtForSmooth = Math.min(dt, 0.05);
+
+  stepPhysics(dt);
+  if (!state.friction) updateAmplitude();
+  syncPhysicsToScene();
+  updateEnergy();
+  updateCamera();
+
+  if (state.showPeriod){
+    const hasMotion = (Math.abs(state.x) > 1e-4 || Math.abs(state.v) > 1e-4) && state.running;
+    const phase = hasMotion ? state.periodPhase : 0;
+    drawPeriodGauge(phase);
+  }
+
+  if (dragCube.active){
+    valX.textContent = fmt(state.x) + ' м';
+    rngX.value = Math.max(-3, Math.min(3, Math.round(state.x/0.05)*0.05)).toFixed(2);
+  }
+  renderer.render(scene, camera);
+}
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { onResize(); fitCamera(); }, 80);
+});
+
+init();
+</script>
+</body>
+</html>
